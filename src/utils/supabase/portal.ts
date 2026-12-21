@@ -52,39 +52,12 @@ export interface PortalStudio {
 }
 
 export async function fetchPortalData(token: string): Promise<{ client: PortalClient; studio: PortalStudio } | null> {
-  const { data: client, error } = await supabase
-    .from("wedding_clients")
-    .select(`
-      id, name, couple_name, wedding_date, contract_value, status,
-      workflow_stage, portal_deadline, portal_message, contract_link,
-      has_album, wedding_photographed, backup_completed, curation_completed,
-      previas_sent, in_editing, link_sent, box_delivered, sem_entrega_fisica,
-      has_pre_wedding, delivery_link, pre_wedding_delivery_link, portal_cover_url
-    `)
-    .eq("portal_token", token)
-    .eq("portal_enabled", true)
-    .maybeSingle();
-
-  if (error || !client) return null;
-
-  // Fetch both in parallel
-  const [{ data: transactions }, { data: payments }, { data: profile }] = await Promise.all([
-    supabase
-      .from("wedding_transactions")
-      .select("amount, date, description, type")
-      .eq("client_id", client.id)
-      .order("date", { ascending: true }),
-    supabase
-      .from("wedding_payments")
-      .select("amount, due_date, date, payment_status, notes")
-      .eq("client_id", client.id)
-      .order("due_date", { ascending: true }),
-    supabase
-      .from("photographer_profiles")
-      .select("name, company_name, avatar_url, website")
-      .limit(1)
-      .maybeSingle(),
-  ]);
+  const { data, error } = await supabase.functions.invoke("client-portal", { body: { token } });
+  if (error || !data?.client) return null;
+  const client = data.client;
+  const transactions = data.transactions;
+  const payments = data.payments;
+  const profile = data.profile;
 
   return {
     client: {

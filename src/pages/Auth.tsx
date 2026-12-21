@@ -4,20 +4,19 @@ import { useNavigate, Navigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { useAuth } from "@/contexts/AuthContext";
 import { Loader2 } from "lucide-react";
 
 export default function Auth() {
-  const [mode, setMode] = useState<"login" | "register">("login");
+  // Cadastro público desativado (segurança): a tela só faz login.
+  const mode: "login" = "login";
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [name, setName] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const {
     signIn,
-    signUp,
     user
   } = useAuth();
   const navigate = useNavigate();
@@ -42,17 +41,6 @@ export default function Auth() {
         } else {
           setError(error || "Falha ao fazer login. Verifique suas credenciais.");
         }
-      } else {
-        const {
-          success,
-          error
-        } = await signUp(email, password, name);
-        if (success) {
-          setMode("login");
-          setError("Registro bem-sucedido. Por favor, faça login agora.");
-        } else {
-          setError(error || "Falha ao registrar. Tente novamente.");
-        }
       }
     } catch (err: any) {
       setError(err.message || "Ocorreu um erro. Tente novamente mais tarde.");
@@ -69,20 +57,14 @@ export default function Auth() {
             <img src="https://lwdfznskytyjqurxqebu.supabase.co/storage/v1/object/public/avatars/clixio-logo.png" alt="Clixio Logo" className="w-[180px] h-auto mb-2" />
           </div>
           <CardTitle className="text-2xl font-bold text-center">
-            {mode === "login" ? "Entre na sua conta" : "Crie uma conta"}
+            Entre na sua conta
           </CardTitle>
           <CardDescription className="text-center">
-            {mode === "login" ? "Digite suas credenciais para acessar o sistema" : "Preencha os dados abaixo para criar sua conta"}
+            Digite suas credenciais para acessar o sistema
           </CardDescription>
         </CardHeader>
         <CardContent>
           <form onSubmit={handleSubmit} className="space-y-4">
-            {mode === "register" && (
-              <div className="space-y-2">
-                <Label htmlFor="name">Nome</Label>
-                <Input id="name" placeholder="Seu nome completo" value={name} onChange={e => setName(e.target.value)} required />
-              </div>
-            )}
             <div className="space-y-2">
               <Label htmlFor="email">Email</Label>
               <Input id="email" type="email" placeholder="exemplo@email.com" value={email} onChange={e => setEmail(e.target.value)} required />
@@ -98,18 +80,10 @@ export default function Auth() {
                   <Loader2 className="mr-2 h-4 w-4 animate-spin" />
                   Aguarde...
                 </>
-              ) : mode === "login" ? "Entrar" : "Registrar"}
+              ) : "Entrar"}
             </Button>
           </form>
         </CardContent>
-        <CardFooter>
-          <Button variant="link" className="w-full" onClick={() => {
-            setMode(mode === "login" ? "register" : "login");
-            setError(null);
-          }}>
-            {mode === "login" ? "Não tem uma conta? Registre-se" : "Já tem uma conta? Entre"}
-          </Button>
-        </CardFooter>
       </Card>
     </div>
   );

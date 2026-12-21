@@ -6,7 +6,7 @@ import { toast } from "sonner";
 import { ExternalLink, Trash2, AlertTriangle, CheckCircle, Clock, ChevronRight, Plus, X, Search, Images } from "lucide-react";
 
 import { deleteGalleryFiles } from "@/utils/supabase/gallery-storage";
-interface Client { id: string; name: string; }
+interface Client { id: string; name: string; email?: string | null; }
 
 const C = {
   navy: "#1E3A5F", navyBg: "#E8EEF6",
@@ -51,7 +51,7 @@ export default function ProofingDashboard() {
     if (!user) return;
     const { data } = await supabase
       .from("wedding_clients")
-      .select("id, name")
+      .select("id, name, email")
       .eq("user_id", user.id)
       .order("name");
     setClients((data ?? []) as Client[]);
@@ -399,7 +399,11 @@ function CreateGalleryModal({ clients, onClose, onCreated }: {
           {/* Client selector */}
           <div>
             <label style={label}>Cliente (opcional)</label>
-            <select value={form.client_id} onChange={e => set("client_id", e.target.value)} style={inp}>
+            <select value={form.client_id} onChange={e => {
+              const id = e.target.value;
+              const email = clients.find(c => c.id === id)?.email?.trim();
+              setForm(f => ({ ...f, client_id: id, ...(email ? { email_acesso: email } : {}) }));
+            }} style={inp}>
               <option value="">— Sem cliente vinculado —</option>
               {clients.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
             </select>

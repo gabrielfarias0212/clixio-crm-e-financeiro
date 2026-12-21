@@ -42,9 +42,18 @@ export function ProofingTab({ clientId, clientName }: ProofingTabProps) {
     watermark_text: "PROIBIDA A REPRODUÇÃO EM QUALQUER REDE SOCIAL", permite_download: false,
   });
   const [creating, setCreating] = useState(false);
+  const [clientEmail, setClientEmail] = useState("");
   const [formError, setFormError] = useState("");
 
   useEffect(() => { loadGalleries(); loadProfile(); }, [clientId]);
+
+  useEffect(() => {
+    (async () => {
+      const { data } = await supabase.from("wedding_clients").select("email").eq("id", clientId).maybeSingle();
+      const email = data?.email?.trim();
+      if (email) { setClientEmail(email); setForm(f => (f.email_acesso ? f : { ...f, email_acesso: email })); }
+    })();
+  }, [clientId]);
 
   async function loadProfile() {
     const { data: { user } } = await supabase.auth.getUser();
@@ -102,7 +111,7 @@ export function ProofingTab({ clientId, clientName }: ProofingTabProps) {
     setGalleries(prev => [newGallery, ...prev]);
     setShowCreate(false);
     setExpandedGallery(newGallery.id); // auto-expand so upload appears immediately
-    setForm({ titulo: "", tipo: "ensaio", limite_incluso: 0, permite_extras: true, preco_foto_extra: "", email_acesso: "", senha_acesso: "", deadline: "", watermark_enabled: true, watermark_text: "PROIBIDA A REPRODUÇÃO EM QUALQUER REDE SOCIAL", permite_download: false });
+    setForm({ titulo: "", tipo: "ensaio", limite_incluso: 0, permite_extras: true, preco_foto_extra: "", email_acesso: clientEmail, senha_acesso: "", deadline: "", watermark_enabled: true, watermark_text: "PROIBIDA A REPRODUÇÃO EM QUALQUER REDE SOCIAL", permite_download: false });
   }
 
   async function deleteGallery(galleryId: string) {

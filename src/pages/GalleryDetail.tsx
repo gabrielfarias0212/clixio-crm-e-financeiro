@@ -175,8 +175,8 @@ export default function GalleryDetail() {
         const path = `${gallery.id}/${uuid}.webp`;
         const thumbPath = `${gallery.id}/${uuid}_thumb.webp`;
         const [{ error: upErr }, { error: thumbErr }] = await Promise.all([
-          supabase.storage.from("proofing-photos").upload(path, blob, { contentType: "image/webp" }),
-          supabase.storage.from("proofing-photos").upload(thumbPath, thumbBlob, { contentType: "image/webp" }),
+          supabase.storage.from("proofing-photos").upload(path, blob, { contentType: blob.type || "image/webp" }),
+          supabase.storage.from("proofing-photos").upload(thumbPath, thumbBlob, { contentType: thumbBlob.type || "image/webp" }),
         ]);
         if (upErr) toast.error(`Erro: ${file.name}`);
         else await supabase.from("proofing_photos").insert({

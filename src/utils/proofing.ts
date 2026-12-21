@@ -74,8 +74,17 @@ export async function compressWithWatermark(
         }
         ctx.restore();
       }
+      // Safari não sabe gerar WebP no canvas e devolve PNG (arquivo ~8x maior).
+      // Se o navegador não entregar WebP de verdade, regrava em JPEG.
       canvas.toBlob(
-        b => b ? resolve(b) : reject(new Error('Compressão falhou')),
+        b => {
+          if (!b) { reject(new Error('Compressão falhou')); return; }
+          if (b.type === 'image/webp') { resolve(b); return; }
+          canvas.toBlob(
+            j => j ? resolve(j) : reject(new Error('Compressão falhou')),
+            'image/jpeg', Math.min(quality, 0.78)
+          );
+        },
         'image/webp', quality
       );
     };

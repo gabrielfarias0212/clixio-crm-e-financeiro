@@ -5,6 +5,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { ExternalLink, Trash2, AlertTriangle, CheckCircle, Clock, ChevronRight, Plus, X, Search, Images } from "lucide-react";
 
+import { deleteGalleryFiles } from "@/utils/supabase/gallery-storage";
 interface Client { id: string; name: string; }
 
 const C = {
@@ -113,10 +114,9 @@ export default function ProofingDashboard() {
 
   async function deleteGallery(gallery: Gallery) {
     if (!confirm(`Excluir galeria "${gallery.titulo || gallery.tipo}" e todas as fotos?`)) return;
-    // Remove photos from storage
-    const { data: photos } = await supabase.from("proofing_photos").select("storage_path").eq("gallery_id", gallery.id);
-    const paths = (photos ?? []).filter(p => p.storage_path).map(p => p.storage_path!);
-    if (paths.length) await supabase.storage.from("proofing-photos").remove(paths);
+    // Remove todos os arquivos da galeria do Storage (originais, thumbnails e capa)
+    const filesOk = await deleteGalleryFiles(gallery.id);
+    if (!filesOk) { toast.error("Não foi possível apagar todas as fotos do armazenamento. A galeria não foi excluída."); return; }
     await supabase.from("proofing_photos").delete().eq("gallery_id", gallery.id);
     await supabase.from("proofing_galleries").delete().eq("id", gallery.id);
     setGalleries(prev => prev.filter(g => g.id !== gallery.id));

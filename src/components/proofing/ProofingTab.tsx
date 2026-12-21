@@ -7,6 +7,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 
+import { deleteGalleryFiles } from "@/utils/supabase/gallery-storage";
 const C = {
   navy: "#1E3A5F", navyBg: "#E8EEF6",
   gold: "#C9A96E", goldBg: "#F5F0E8",
@@ -106,9 +107,8 @@ export function ProofingTab({ clientId, clientName }: ProofingTabProps) {
 
   async function deleteGallery(galleryId: string) {
     if (!confirm("Excluir esta galeria e todas as fotos?")) return;
-    const { data: photos } = await supabase.from("proofing_photos").select("storage_path").eq("gallery_id", galleryId);
-    const paths = (photos ?? []).filter(p => p.storage_path).map(p => p.storage_path!);
-    if (paths.length) await supabase.storage.from("proofing-photos").remove(paths);
+    const filesOk = await deleteGalleryFiles(galleryId);
+    if (!filesOk) { toast.error("Não foi possível apagar todas as fotos do armazenamento. A galeria não foi excluída."); return; }
     await supabase.from("proofing_galleries").delete().eq("id", galleryId);
     setGalleries(prev => prev.filter(g => g.id !== galleryId));
     if (expandedGallery === galleryId) setExpandedGallery(null);

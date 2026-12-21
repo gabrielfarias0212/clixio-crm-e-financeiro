@@ -4,6 +4,7 @@ import { useParams, useNavigate, Link } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { compressWithWatermark, compressThumbnail } from "@/utils/proofing";
 import { toast } from "sonner";
+import { deleteGalleryFiles } from "@/utils/supabase/gallery-storage";
 import {
   ArrowLeft, Upload, Download, Copy, ExternalLink, Trash2,
   CheckCircle, XCircle, AlertCircle, RefreshCw, RotateCcw, Share2, MessageCircle, Star
@@ -202,9 +203,8 @@ export default function GalleryDetail() {
 
   async function deleteGallery() {
     if (!gallery || !confirm("Excluir esta galeria e todas as fotos permanentemente?")) return;
-    const { data: ph } = await supabase.from("proofing_photos").select("storage_path").eq("gallery_id", gallery.id);
-    const paths = (ph ?? []).filter(p => p.storage_path).map(p => p.storage_path!);
-    if (paths.length) await supabase.storage.from("proofing-photos").remove(paths);
+    const filesOk = await deleteGalleryFiles(gallery.id);
+    if (!filesOk) { toast.error("Não foi possível apagar todas as fotos do armazenamento. A galeria não foi excluída."); return; }
     await supabase.from("proofing_photos").delete().eq("gallery_id", gallery.id);
     await supabase.from("proofing_galleries").delete().eq("id", gallery.id);
     toast.success("Galeria excluída.");

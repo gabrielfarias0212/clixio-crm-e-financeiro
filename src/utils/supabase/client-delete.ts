@@ -1,11 +1,15 @@
 
 import { supabase } from '@/integrations/supabase/client';
 
+import { deleteClientGalleryFiles } from '@/utils/supabase/gallery-storage';
 /**
  * Deletes a client and all related data from the database
  */
 export const deleteClient = async (id: string): Promise<boolean> => {
   try {
+    // Apaga as fotos das galerias de seleção do cliente no Storage (as linhas somem em cascata)
+    await deleteClientGalleryFiles(id);
+
     // Delete calendar events related to this client
     const { error: calendarEventsError } = await supabase
       .from('calendar_events')

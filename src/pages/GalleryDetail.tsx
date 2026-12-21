@@ -62,6 +62,9 @@ export default function GalleryDetail() {
   const [showExport, setShowExport] = useState(false);
   const [exportTab, setExportTab] = useState<"lightroom"|"finder"|"win10"|"win11">("lightroom");
   const inputRef = useRef<HTMLInputElement>(null);
+  const [selectMode, setSelectMode] = useState(false);
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  const [bulkDeleting, setBulkDeleting] = useState(false);
 
   useEffect(() => { load(); }, [galleryId]);
 
@@ -193,12 +196,74 @@ export default function GalleryDetail() {
     load();
   }
 
+  // Todos os arquivos de uma foto no Storage (original, miniatura e a miniatura derivada do nome)
+  function photoFilePaths(photo: Photo): string[] {
+    const set = new Set<string>();
+    if (photo.storage_path) { set.add(photo.storage_path); set.add(photo.storage_path.replace(/\.webp$/, "_thumb.webp")); }
+    if (photo.thumbnail_path) set.add(photo.thumbnail_path);
+    return [...set];
+  }
+
+  async function removeStoragePaths(paths: string[]): Promise<boolean> {
+    for (let i = 0; i < paths.length; i += 100) {
+      const { error } = await supabase.storage.from("proofing-photos").remove(paths.slice(i, i + 100));
+      if (error) { console.error("Erro ao remover do Storage:", error); return false; }
+    }
+    return true;
+  }
+
   async function deletePhoto(photo: Photo) {
-    const toRemove = [photo.storage_path, photo.thumbnail_path].filter(Boolean) as string[];
-    if (toRemove.length) await supabase.storage.from("proofing-photos").remove(toRemove);
+    if (!(await removeStoragePaths(photoFilePaths(photo)))) { toast.error("Não foi possível apagar a foto do armazenamento."); return; }
     await supabase.from("proofing_photos").delete().eq("id", photo.id);
+    if (gallery?.cover_photo_path && gallery.cover_photo_path === photo.storage_path) {
+      await supabase.from("proofing_galleries").update({ cover_photo_path: null }).eq("id", gallery.id);
+      setGallery(g => g ? { ...g, cover_photo_path: null } : g);
+    }
     setPhotos(prev => prev.filter(p => p.id !== photo.id));
     toast.success("Foto removida.");
+  }
+
+  function toggleSelect(id: string) {
+    setSelectedIds(prev => { const n = new Set(prev); n.has(id) ? n.delete(id) : n.add(id); return n; });
+  }
+  function exitSelectMode() { setSelectMode(false); setSelectedIds(new Set()); }
+
+  // Apaga várias fotos selecionadas de uma vez
+  async function deleteSelectedPhotos() {
+    if (!gallery || selectedIds.size === 0) return;
+    if (!confirm(`Apagar ${selectedIds.size} foto(s) selecionada(s)? Isso não pode ser desfeito.`)) return;
+    setBulkDeleting(true);
+    const chosen = photos.filter(p => selectedIds.has(p.id));
+    const ok = await removeStoragePaths(chosen.flatMap(photoFilePaths));
+    if (!ok) { toast.error("Não foi possível apagar do armazenamento. Nada foi removido do banco."); setBulkDeleting(false); return; }
+    const ids = chosen.map(p => p.id);
+    for (let i = 0; i < ids.length; i += 100) {
+      await supabase.from("proofing_photos").delete().in("id", ids.slice(i, i + 100));
+    }
+    if (gallery.cover_photo_path && chosen.some(p => p.storage_path === gallery.cover_photo_path)) {
+      await supabase.from("proofing_galleries").update({ cover_photo_path: null }).eq("id", gallery.id);
+      setGallery(g => g ? { ...g, cover_photo_path: null } : g);
+    }
+    setPhotos(prev => prev.filter(p => !selectedIds.has(p.id)));
+    toast.success(`${ids.length} foto(s) removida(s).`);
+    setBulkDeleting(false);
+    exitSelectMode();
+  }
+
+  // Esvazia a galeria (mantém a galeria, o link e as configurações) para subir tudo de novo
+  async function deleteAllPhotos() {
+    if (!gallery || photos.length === 0) return;
+    if (!confirm(`Apagar TODAS as ${photos.length} fotos desta galeria? A galeria e o link continuam, mas as fotos e as seleções da cliente serão perdidas. Isso não pode ser desfeito.`)) return;
+    setBulkDeleting(true);
+    const ok = await deleteGalleryFiles(gallery.id);
+    if (!ok) { toast.error("Não foi possível apagar todos os arquivos do armazenamento. Nada foi removido do banco."); setBulkDeleting(false); return; }
+    await supabase.from("proofing_photos").delete().eq("gallery_id", gallery.id);
+    await supabase.from("proofing_galleries").update({ cover_photo_path: null }).eq("id", gallery.id);
+    setGallery(g => g ? { ...g, cover_photo_path: null } : g);
+    setPhotos([]);
+    toast.success("Todas as fotos foram removidas. Você já pode enviar as novas.");
+    setBulkDeleting(false);
+    exitSelectMode();
   }
 
   async function deleteGallery() {
@@ -480,18 +545,56 @@ export default function GalleryDetail() {
             <p style={{ fontSize: 11, color: "#C5C0BB", marginTop: 4 }}>Comprimidas automaticamente · WebP · máx 1800px</p>
           </div>
         ) : (
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(100px, 1fr))", gap: 8 }}>
-            {photos.map(photo => (
-              <PhotoCard
-                key={photo.id}
-                photo={photo}
-                url={photoUrls[photo.id]}
-                isCover={gallery.cover_photo_path === photo.storage_path}
-                onDelete={() => deletePhoto(photo)}
-                onSetCover={() => setCoverPhoto(gallery.cover_photo_path === photo.storage_path ? null : photo.storage_path)}
-              />
-            ))}
-          </div>
+          <>
+            <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginBottom: 12, alignItems: "center" }}>
+              {!selectMode ? (
+                <>
+                  <button onClick={() => setSelectMode(true)} disabled={uploading || bulkDeleting}
+                    style={{ padding: "7px 12px", background: C.itemBg, border: `1px solid ${C.border}`, borderRadius: 8, fontSize: 12, fontWeight: 700, color: C.text, cursor: "pointer" }}>
+                    Selecionar
+                  </button>
+                  <button onClick={deleteAllPhotos} disabled={uploading || bulkDeleting}
+                    style={{ padding: "7px 12px", background: C.dangerBg, border: "none", borderRadius: 8, fontSize: 12, fontWeight: 700, color: C.danger, cursor: "pointer", display: "flex", alignItems: "center", gap: 5 }}>
+                    <Trash2 style={{ width: 12, height: 12 }} /> {bulkDeleting ? "Apagando..." : "Apagar todas"}
+                  </button>
+                </>
+              ) : (
+                <>
+                  <button onClick={() => setSelectedIds(new Set(photos.map(p => p.id)))} disabled={bulkDeleting}
+                    style={{ padding: "7px 12px", background: C.itemBg, border: `1px solid ${C.border}`, borderRadius: 8, fontSize: 12, fontWeight: 700, color: C.text, cursor: "pointer" }}>
+                    Marcar todas
+                  </button>
+                  <button onClick={() => setSelectedIds(new Set())} disabled={bulkDeleting}
+                    style={{ padding: "7px 12px", background: C.itemBg, border: `1px solid ${C.border}`, borderRadius: 8, fontSize: 12, fontWeight: 700, color: C.text, cursor: "pointer" }}>
+                    Limpar
+                  </button>
+                  <button onClick={deleteSelectedPhotos} disabled={selectedIds.size === 0 || bulkDeleting}
+                    style={{ padding: "7px 12px", background: selectedIds.size ? C.danger : C.border, border: "none", borderRadius: 8, fontSize: 12, fontWeight: 700, color: "#fff", cursor: selectedIds.size ? "pointer" : "not-allowed", display: "flex", alignItems: "center", gap: 5 }}>
+                    <Trash2 style={{ width: 12, height: 12 }} /> {bulkDeleting ? "Apagando..." : `Apagar selecionadas (${selectedIds.size})`}
+                  </button>
+                  <button onClick={exitSelectMode} disabled={bulkDeleting}
+                    style={{ padding: "7px 12px", background: "transparent", border: "none", fontSize: 12, fontWeight: 700, color: C.textSub, cursor: "pointer" }}>
+                    Cancelar
+                  </button>
+                </>
+              )}
+            </div>
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(100px, 1fr))", gap: 8 }}>
+              {photos.map(photo => (
+                <PhotoCard
+                  key={photo.id}
+                  photo={photo}
+                  url={photoUrls[photo.id]}
+                  isCover={gallery.cover_photo_path === photo.storage_path}
+                  selectMode={selectMode}
+                  checked={selectedIds.has(photo.id)}
+                  onToggle={() => toggleSelect(photo.id)}
+                  onDelete={() => deletePhoto(photo)}
+                  onSetCover={() => setCoverPhoto(gallery.cover_photo_path === photo.storage_path ? null : photo.storage_path)}
+                />
+              ))}
+            </div>
+          </>
         )}
       </div>
 
@@ -597,10 +700,13 @@ export default function GalleryDetail() {
 
 
 // ── PhotoCard ─────────────────────────────────────────────────────────────────
-function PhotoCard({ photo, url, isCover, onDelete, onSetCover }: {
+function PhotoCard({ photo, url, isCover, selectMode = false, checked = false, onToggle, onDelete, onSetCover }: {
   photo: Photo;
   url?: string;
   isCover: boolean;
+  selectMode?: boolean;
+  checked?: boolean;
+  onToggle?: () => void;
   onDelete: () => void;
   onSetCover: () => void;
 }) {
@@ -612,6 +718,7 @@ function PhotoCard({ photo, url, isCover, onDelete, onSetCover }: {
         border: isCover ? `2.5px solid ${gold}` : photo.selecionada ? `2.5px solid #7CB9E8` : `2px solid transparent` }}
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
+      onClick={selectMode ? onToggle : undefined}
     >
       {url
         ? <img src={url} alt={photo.nome_arquivo} style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} />
@@ -631,8 +738,17 @@ function PhotoCard({ photo, url, isCover, onDelete, onSetCover }: {
         </div>
       )}
 
+      {/* Modo seleção: caixa de marcação */}
+      {selectMode && (
+        <div style={{ position: "absolute", inset: 0, zIndex: 4, cursor: "pointer", background: checked ? "rgba(224,82,82,0.22)" : "transparent" }}>
+          <div style={{ position: "absolute", top: 5, right: 5, width: 20, height: 20, borderRadius: "50%", border: "2px solid #fff", background: checked ? "#E05252" : "rgba(0,0,0,0.35)", display: "flex", alignItems: "center", justifyContent: "center" }}>
+            {checked && <CheckCircle style={{ width: 12, height: 12, color: "#fff" }} />}
+          </div>
+        </div>
+      )}
+
       {/* Hover overlay */}
-      {hovered && (
+      {hovered && !selectMode && (
         <div style={{ position: "absolute", inset: 0, background: "rgba(0,0,0,0.28)", zIndex: 2, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 6 }}>
           {/* Set cover button */}
           <button

@@ -307,7 +307,8 @@ export default function GalleryDetail() {
       steps: ["Abra o Windows Explorer", "Cole a lista abaixo no campo de busca"] },
   ];
   const activeTab = TABS.find(t => t.key === exportTab)!;
-  const CHUNK = 17;
+  // Lightroom não tem limite de busca: lista completa. Finder/Windows continuam em partes de 17.
+  const CHUNK = exportTab === "lightroom" ? Math.max(1, selNames.length) : 17;
   const chunks: string[] = [];
   for (let i = 0; i < selNames.length; i += CHUNK) chunks.push(activeTab.fmt(selNames.slice(i, i + CHUNK)));
 

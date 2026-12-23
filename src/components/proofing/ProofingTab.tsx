@@ -136,7 +136,7 @@ export function ProofingTab({ clientId, clientName }: ProofingTabProps) {
       const { data: ja } = await supabase.from("wedding_payments").select("id").eq("client_id", clientId).ilike("notes", `%${marker}%`).limit(1);
       if (!ja || ja.length === 0) {
         const hoje = new Date().toISOString().slice(0, 10);
-        const titulo = gallery.titulo || "Galeria";
+        const titulo = (gallery as ProofingGallery & { titulo?: string | null }).titulo || "Galeria";
         const { data: pag, error: pErr } = await supabase.from("wedding_payments").insert({
           client_id: clientId, amount: valor, date: hoje, due_date: hoje, payment_status: "pago",
           notes: `Fotos extras — ${titulo} ${marker}`, user_id: user.id,

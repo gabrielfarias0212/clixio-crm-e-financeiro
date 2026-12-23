@@ -8,6 +8,7 @@ import {
 import { toast } from "sonner";
 
 import { deleteGalleryFiles } from "@/utils/supabase/gallery-storage";
+import { syncExtrasPayment } from "@/utils/supabase/gallery-extras";
 const C = {
   navy: "#1E3A5F", navyBg: "#E8EEF6",
   gold: "#C9A96E", goldBg: "#F5F0E8",
@@ -126,48 +127,12 @@ export function ProofingTab({ clientId, clientName }: ProofingTabProps) {
 
   async function toggleExtrasPago(gallery: ProofingGallery) {
     const newVal = !gallery.extras_pago;
-    const valor = Number(gallery.valor_extras ?? 0);
-    const marker = `[galeria:${gallery.id}]`;
-    const { data: { user } } = await supabase.auth.getUser();
-    if (!user) { toast.error("Sessão expirada. Entre novamente."); return; }
-
-    if (newVal && valor > 0) {
-      // Evita lançar duas vezes a mesma galeria
-      const { data: ja } = await supabase.from("wedding_payments").select("id").eq("client_id", clientId).ilike("notes", `%${marker}%`).limit(1);
-      if (!ja || ja.length === 0) {
-        const hoje = new Date().toISOString().slice(0, 10);
-        const titulo = (gallery as ProofingGallery & { titulo?: string | null }).titulo || "Galeria";
-        const { data: pag, error: pErr } = await supabase.from("wedding_payments").insert({
-          client_id: clientId, amount: valor, date: hoje, due_date: hoje, payment_status: "pago",
-          notes: `Fotos extras — ${titulo} ${marker}`, user_id: user.id,
-        }).select("id").single();
-        if (pErr || !pag) { toast.error("Não foi possível lançar o pagamento dos extras."); return; }
-        const { error: tErr } = await supabase.from("wedding_transactions").insert({
-          amount: valor, date: hoje, type: "entrada", category: "casamento",
-          description: `${clientName} — fotos extras (${titulo})`,
-          client_id: clientId, payment_id: pag.id, user_id: user.id,
-        });
-        if (tErr) {
-          await supabase.from("wedding_payments").delete().eq("id", pag.id);
-          toast.error("Não foi possível lançar a entrada no financeiro.");
-          return;
-        }
-        // Soma os extras ao valor do contrato
-        const { data: cl } = await supabase.from("wedding_clients").select("contract_value").eq("id", clientId).maybeSingle();
-        await supabase.from("wedding_clients").update({ contract_value: Number(cl?.contract_value ?? 0) + valor }).eq("id", clientId);
-      }
-    }
-
-    if (!newVal) {
-      const { data: pags } = await supabase.from("wedding_payments").select("id, amount").eq("client_id", clientId).ilike("notes", `%${marker}%`);
-      for (const pg of pags ?? []) {
-        await supabase.from("wedding_transactions").delete().eq("payment_id", pg.id);
-        await supabase.from("wedding_payments").delete().eq("id", pg.id);
-        const { data: cl } = await supabase.from("wedding_clients").select("contract_value").eq("id", clientId).maybeSingle();
-        await supabase.from("wedding_clients").update({ contract_value: Math.max(0, Number(cl?.contract_value ?? 0) - Number(pg.amount)) }).eq("id", clientId);
-      }
-    }
-
+    const ok = await syncExtrasPayment({
+      clientId, clientName, galleryId: gallery.id,
+      titulo: (gallery as ProofingGallery & { titulo?: string | null }).titulo ?? null,
+      valor: Number(gallery.valor_extras ?? 0), paid: newVal,
+    });
+    if (!ok) { toast.error("Não foi possível lançar/desfazer o pagamento dos extras."); return; }
     await supabase.from("proofing_galleries").update({ extras_pago: newVal }).eq("id", gallery.id);
     setGalleries(prev => prev.map(g => g.id === gallery.id ? { ...g, extras_pago: newVal } : g));
     toast.success(newVal ? "Extras pagos: lançados no cliente e no financeiro." : "Pagamento desmarcado e lançamentos removidos.");

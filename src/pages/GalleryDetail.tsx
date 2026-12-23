@@ -5,9 +5,10 @@ import { supabase } from "@/integrations/supabase/client";
 import { compressWithWatermark, compressThumbnail } from "@/utils/proofing";
 import { toast } from "sonner";
 import { deleteGalleryFiles } from "@/utils/supabase/gallery-storage";
+import { syncExtrasPayment } from "@/utils/supabase/gallery-extras";
 import {
   ArrowLeft, Upload, Download, Copy, ExternalLink, Trash2,
-  CheckCircle, XCircle, AlertCircle, RefreshCw, RotateCcw, Share2, MessageCircle, Star
+  CheckCircle, XCircle, AlertCircle, RefreshCw, RotateCcw, Share2, MessageCircle, Star, User
 } from "lucide-react";
 
 const C = {
@@ -363,6 +364,12 @@ export default function GalleryDetail() {
           </div>
 
           <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+            {gallery.client_id && (
+              <button onClick={() => navigate(`/clients/${gallery.client_id}`)}
+                style={{ display: "flex", alignItems: "center", gap: 5, padding: "7px 12px", background: C.goldBg, border: "none", borderRadius: 8, fontSize: 12, fontWeight: 600, color: "#7A5C1E", cursor: "pointer" }}>
+                <User style={{ width: 12, height: 12 }} /> Ver cliente
+              </button>
+            )}
             <button onClick={() => setShowShare(true)}
               style={{ display: "flex", alignItems: "center", gap: 5, padding: "7px 12px", background: "#E8F5E9", border: "none", borderRadius: 8, fontSize: 12, fontWeight: 600, color: "#1B5E20", cursor: "pointer" }}>
               <Share2 style={{ width: 12, height: 12 }} /> Compartilhar
@@ -428,8 +435,14 @@ export default function GalleryDetail() {
             </span>
             <button onClick={async () => {
               const newVal = !gallery.extras_pago;
+              const ok = await syncExtrasPayment({
+                clientId: gallery.client_id, clientName, galleryId: gallery.id,
+                titulo: gallery.titulo, valor: Number(gallery.valor_extras ?? 0), paid: newVal,
+              });
+              if (!ok) { toast.error("Não foi possível lançar/desfazer o pagamento dos extras."); return; }
               await supabase.rpc("update_gallery_settings", { p_gallery_id: gallery.id, p_extras_pago: newVal });
               setGallery(g => g ? { ...g, extras_pago: newVal } : g);
+              toast.success(newVal ? "Extras pagos: lançados no cliente e no financeiro." : "Pagamento desmarcado e lançamentos removidos.");
             }} style={{ padding: "5px 12px", background: "#fff", border: "none", borderRadius: 6, fontSize: 11, fontWeight: 700, cursor: "pointer", color: C.text }}>
               {gallery.extras_pago ? "Desmarcar" : "Confirmar pagamento"}
             </button>

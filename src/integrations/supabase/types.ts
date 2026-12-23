@@ -2970,6 +2970,33 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: string
       }
+      get_form_instance_by_token: {
+        Args: { p_token: string }
+        Returns: {
+          client_id: string | null
+          created_at: string
+          expires_at: string | null
+          id: string
+          questions: NonNullable<Json>
+          sent_at: string | null
+          status: string
+          submitted_at: string | null
+          template_id: string | null
+          title: string
+          token: string
+          user_id: string | null
+        }[]
+        SetofOptions: {
+          from: "*"
+          to: "form_instances"
+          isOneToOne: false
+          isSetofReturn: true
+        }
+      }
+      submit_form_response_by_token: {
+        Args: { p_answers: Json; p_token: string }
+        Returns: undefined
+      }
       update_gallery_settings: {
         Args: {
           p_cover_photo_path?: string

@@ -140,31 +140,23 @@ export async function deleteFormInstance(id: string): Promise<void> {
 // ── Public: lookup by token (no auth required) ────────────────────────────────
 
 export async function fetchInstanceByToken(token: string): Promise<FormInstance | null> {
-  const { data, error } = await supabase
-    .from("form_instances")
-    .select("*")
-    .eq("token", token)
-    .maybeSingle();
+  // Leitura pública feita por função segura (a tabela não é mais legível por anônimos)
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const { data, error } = await (supabase.rpc as any)("get_form_instance_by_token", { p_token: token });
   if (error) throw error;
-  if (!data) return null;
-  return mapInstance(data);
+  const row = Array.isArray(data) ? data[0] : data;
+  if (!row) return null;
+  return mapInstance(row as Record<string, unknown>);
 }
 
 export async function submitFormResponse(
-  instanceId: string,
+  token: string,
   answers: FormResponse["answers"]
 ): Promise<void> {
-  // Insert response — this is the critical operation
-  const { error: respErr } = await supabase
-    .from("form_responses")
-    .insert({ instance_id: instanceId, answers });
-  if (respErr) throw respErr;
-  // Mark instance as submitted — non-critical, log but don't throw
-  const { error: instErr } = await supabase
-    .from("form_instances")
-    .update({ status: "submitted", submitted_at: new Date().toISOString() })
-    .eq("id", instanceId);
-  if (instErr) console.warn("Could not update instance status:", instErr.message);
+  // Grava a resposta e marca o formulário como enviado numa única função segura
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const { error } = await (supabase.rpc as any)("submit_form_response_by_token", { p_token: token, p_answers: answers });
+  if (error) throw error;
 }
 
 // ── Responses ─────────────────────────────────────────────────────────────────

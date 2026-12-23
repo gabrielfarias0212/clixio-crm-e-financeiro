@@ -213,7 +213,7 @@ export default function PublicFormPage() {
     }
     setSubmitting(true);
     try {
-      await submitFormResponse(instance.id, answers);
+      await submitFormResponse(instance.token, answers);
       setStatus("submitted");
     } catch (err) {
       console.error("Form submission error:", err);

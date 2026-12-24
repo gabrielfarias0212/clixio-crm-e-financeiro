@@ -1,8 +1,8 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Client } from "@/utils/types";
 import { useClients } from "@/contexts/ClientsContext";
 import { useToast } from "@/hooks/use-toast";
-import { Copy, ExternalLink, Globe, Lock, ImagePlus, X } from "lucide-react";
+import { Copy, ExternalLink, Globe, Lock, ImagePlus, X, KeyRound, RefreshCw, Send } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 
 interface Props { client: Client; }
@@ -18,6 +18,43 @@ export function PortalSettings({ client }: Props) {
   const [coverUrl, setCoverUrl] = useState<string | null>(client.portalCoverUrl ?? null);
   const [uploadingCover, setUploadingCover] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
+
+  const [pin, setPin] = useState<string | null>(null);
+  const [regenerating, setRegenerating] = useState(false);
+  useEffect(() => {
+    (supabase as any).from("wedding_clients").select("portal_pin").eq("id", client.id).maybeSingle()
+      .then(({ data }: any) => setPin(data?.portal_pin ?? null));
+  }, [client.id]);
+
+  const regeneratePin = async () => {
+    if (!window.confirm("Gerar um novo código? O código atual deixará de funcionar e o cliente precisará receber o novo.")) return;
+    setRegenerating(true);
+    try {
+      const n = new Uint32Array(1); crypto.getRandomValues(n);
+      const novo = String(n[0] % 1000000).padStart(6, "0");
+      const { error } = await (supabase as any).from("wedding_clients")
+        .update({ portal_pin: novo, portal_failed_attempts: 0, portal_locked_until: null }).eq("id", client.id);
+      if (error) throw error;
+      setPin(novo);
+      toast({ title: "Novo código gerado" });
+    } catch (e: any) {
+      toast({ title: "Erro ao gerar código", description: e.message, variant: "destructive" });
+    } finally { setRegenerating(false); }
+  };
+
+  const copyPin = () => { if (!pin) return; navigator.clipboard.writeText(pin); toast({ title: "Código copiado!" }); };
+
+  const welcomeMessage = () => {
+    const nome = ((client as any).coupleName || client.name || "").split(/[\s&]/)[0];
+    return `Oi, ${nome}! Tudo bem? Preparei um espaço exclusivo para você acompanhar o andamento das suas fotos, os pagamentos e receber suas galerias.\n\nAcesse por aqui: ${portalUrl}\nSeu código de acesso: ${pin}\n\nGuarde esse link e esse código com carinho, eles são só seus. Qualquer dúvida, é só me chamar!`;
+  };
+  const sendWhatsApp = () => {
+    if (!portalUrl || !pin) return;
+    let digits = String((client as any).phone ?? "").replace(/\D/g, "");
+    if (digits.length < 10) { toast({ title: "Cliente sem telefone cadastrado", description: "Cadastre o telefone para abrir o WhatsApp direto.", variant: "destructive" }); return; }
+    if (!digits.startsWith("55")) digits = "55" + digits;
+    window.open(`https://wa.me/${digits}?text=${encodeURIComponent(welcomeMessage())}`, "_blank", "noopener,noreferrer");
+  };
 
   const portalUrl = client.portalToken
     ? `${window.location.origin}/portal/${client.portalToken}`
@@ -118,6 +155,32 @@ export function PortalSettings({ client }: Props) {
                 <ExternalLink style={{width:12,height:12}}/> Ver
               </a>
             )}
+          </div>
+        </div>
+      )}
+
+      {portalUrl && (
+        <div style={{ background:C.bg, border:`1px solid ${C.border}`, borderRadius:8, padding:"12px 14px", marginBottom:16 }}>
+          <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", gap:8, marginBottom:10 }}>
+            <div style={{ display:"flex", alignItems:"center", gap:8 }}>
+              <KeyRound style={{width:14,height:14, color:C.gold}}/>
+              <span style={{ fontSize:11, fontWeight:600, color:C.sub, textTransform:"uppercase" as const, letterSpacing:"0.05em" }}>Código de acesso</span>
+            </div>
+            <span style={{ fontSize:18, fontWeight:600, letterSpacing:"0.25em", color:C.text }}>{pin ?? "••••••"}</span>
+          </div>
+          <div style={{ display:"flex", gap:6, flexWrap:"wrap" as const }}>
+            <button onClick={sendWhatsApp} disabled={!pin}
+              style={{ flex:1, minWidth:150, padding:"8px 12px", borderRadius:8, border:"none", background:C.text, color:"#fff", cursor:"pointer", display:"flex", alignItems:"center", justifyContent:"center", gap:6, fontSize:12, fontWeight:600 }}>
+              <Send style={{width:13,height:13}}/> Enviar pelo WhatsApp
+            </button>
+            <button onClick={copyPin} disabled={!pin}
+              style={{ padding:"8px 12px", borderRadius:8, border:`1px solid ${C.border}`, background:"#fff", cursor:"pointer", display:"flex", alignItems:"center", gap:5, fontSize:12, fontWeight:600, color:C.sub }}>
+              <Copy style={{width:12,height:12}}/> Código
+            </button>
+            <button onClick={regeneratePin} disabled={regenerating}
+              style={{ padding:"8px 12px", borderRadius:8, border:`1px solid ${C.border}`, background:"#fff", cursor:"pointer", display:"flex", alignItems:"center", gap:5, fontSize:12, fontWeight:600, color:C.sub }}>
+              <RefreshCw style={{width:12,height:12}}/> Novo código
+            </button>
           </div>
         </div>
       )}

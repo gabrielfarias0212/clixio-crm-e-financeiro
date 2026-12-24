@@ -52,15 +52,34 @@ export interface PortalStudio {
   phone?: string | null;
 }
 
-export async function fetchPortalData(token: string): Promise<{ client: PortalClient; studio: PortalStudio } | null> {
-  const { data, error } = await supabase.functions.invoke("client-portal", { body: { token } });
-  if (error || !data?.client) return null;
+export type PortalResult =
+  | { status: "ok"; client: PortalClient; studio: PortalStudio }
+  | { status: "pin_required"; coupleName: string; studioName: string; avatarUrl: string | null }
+  | { status: "wrong_pin"; attemptsLeft: number; coupleName: string; studioName: string; avatarUrl: string | null }
+  | { status: "locked"; minutes: number; coupleName: string; studioName: string; avatarUrl: string | null }
+  | { status: "not_found" };
+
+export async function fetchPortalData(token: string, pin?: string): Promise<PortalResult> {
+  const { data, error } = await supabase.functions.invoke("client-portal", { body: { token, pin } });
+  if (error || !data) return { status: "not_found" };
+  if (data.status && data.status !== "ok") {
+    return {
+      status: data.status,
+      attemptsLeft: data.attempts_left ?? 0,
+      minutes: data.minutes ?? 15,
+      coupleName: data.couple_name ?? "",
+      studioName: data.studio_name ?? "",
+      avatarUrl: data.avatar_url ?? null,
+    } as PortalResult;
+  }
+  if (!data.client) return { status: "not_found" };
   const client = data.client;
   const transactions = data.transactions;
   const payments = data.payments;
   const profile = data.profile;
 
   return {
+    status: "ok",
     client: {
       id: client.id,
       name: client.name,

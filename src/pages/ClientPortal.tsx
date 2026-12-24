@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
-import { fetchPortalData, PortalClient, PortalStudio } from "@/utils/supabase/portal";
+import { fetchPortalData, PortalClient, PortalStudio, PortalResult } from "@/utils/supabase/portal";
 
 function parseDate(d?: string | null): Date | null {
   if (!d) return null;
@@ -67,17 +67,83 @@ function formatCurrency(v?: number | null) {
 
 export default function ClientPortal() {
   const { token } = useParams<{ token: string }>();
-  const [state, setState] = useState<"loading"|"found"|"not_found">("loading");
+  const [state, setState] = useState<"loading"|"found"|"not_found"|"pin">("loading");
   const [client, setClient] = useState<PortalClient | null>(null);
   const [studio, setStudio] = useState<PortalStudio | null>(null);
+  const [gate, setGate] = useState<{ coupleName: string; studioName: string; avatarUrl: string | null } | null>(null);
+  const [pinInput, setPinInput] = useState("");
+  const [pinError, setPinError] = useState<string | null>(null);
+  const [checking, setChecking] = useState(false);
+
+  const storeKey = `portal_pin_${token}`;
+  const readStored = (): string | null => {
+    try {
+      const raw = localStorage.getItem(storeKey);
+      if (!raw) return null;
+      const o = JSON.parse(raw);
+      if (!o?.pin || !o?.exp || o.exp < Date.now()) { localStorage.removeItem(storeKey); return null; }
+      return String(o.pin);
+    } catch { return null; }
+  };
+  const saveStored = (pin: string) => {
+    try { localStorage.setItem(storeKey, JSON.stringify({ pin, exp: Date.now() + 30*86400000 })); } catch {}
+  };
+  const clearStored = () => { try { localStorage.removeItem(storeKey); } catch {} };
+
+  const applyResult = (r: PortalResult, pin: string | undefined, fromStorage: boolean) => {
+    if (r.status === "ok") {
+      if (pin) saveStored(pin);
+      setClient(r.client); setStudio(r.studio); setPinError(null); setState("found"); return;
+    }
+    if (r.status === "not_found") { setState("not_found"); return; }
+    setGate({ coupleName: r.coupleName, studioName: r.studioName, avatarUrl: r.avatarUrl });
+    if (r.status === "wrong_pin") {
+      if (fromStorage) clearStored();
+      else setPinError(r.attemptsLeft > 0 ? `Código incorreto. Você ainda tem ${r.attemptsLeft} ${r.attemptsLeft === 1 ? "tentativa" : "tentativas"}.` : "Código incorreto.");
+    } else if (r.status === "locked") {
+      setPinError(`Muitas tentativas. Tente novamente em ${r.minutes} minutos.`);
+    } else { setPinError(null); }
+    setState("pin");
+  };
 
   useEffect(() => {
     if (!token) { setState("not_found"); return; }
-    fetchPortalData(token).then(data => {
-      if (data) { setClient(data.client); setStudio(data.studio); setState("found"); }
-      else setState("not_found");
-    });
+    const stored = readStored();
+    fetchPortalData(token, stored ?? undefined).then(r => applyResult(r, stored ?? undefined, !!stored));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [token]);
+
+  const submitPin = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!token || pinInput.length < 4 || checking) return;
+    setChecking(true);
+    const r = await fetchPortalData(token, pinInput);
+    applyResult(r, pinInput, false);
+    setPinInput("");
+    setChecking(false);
+  };
+
+  if (state === "pin" && gate) return (
+    <div style={{ minHeight:"100vh", background:"#FAFAF8", display:"flex", alignItems:"center", justifyContent:"center", padding:20 }}>
+      <style>{`@import url('https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,600;1,300&family=DM+Sans:wght@300;400;500;600&display=swap');*{box-sizing:border-box}`}</style>
+      <form onSubmit={submitPin} style={{ width:"100%", maxWidth:400, background:"#FFFFFF", border:"1px solid #E8E4DC", borderRadius:16, padding:"44px 32px", textAlign:"center", fontFamily:"'DM Sans',sans-serif" }}>
+        {gate.avatarUrl
+          ? <img src={gate.avatarUrl} alt={gate.studioName} style={{ height:32, maxWidth:160, objectFit:"contain", margin:"0 auto 28px", display:"block" }} />
+          : <p style={{ fontFamily:"'Cormorant Garamond',serif", fontSize:16, letterSpacing:"0.08em", textTransform:"uppercase", color:"#1A1A18", marginBottom:28 }}>{gate.studioName}</p>}
+        <p style={{ fontSize:11, letterSpacing:"0.14em", textTransform:"uppercase", color:"#C9A96E", marginBottom:10 }}>Área exclusiva</p>
+        <h1 style={{ fontFamily:"'Cormorant Garamond',serif", fontSize:30, fontWeight:300, color:"#1A1A18", lineHeight:1.2, marginBottom:10 }}>{gate.coupleName}</h1>
+        <p style={{ fontSize:13, color:"#5C5A54", lineHeight:1.6, marginBottom:24 }}>Digite o código de acesso que enviamos para você.</p>
+        <input value={pinInput} onChange={e=>setPinInput(e.target.value.replace(/\D/g,"").slice(0,8))}
+          inputMode="numeric" autoComplete="one-time-code" autoFocus placeholder="••••••"
+          style={{ width:"100%", padding:"14px 16px", border:"1px solid #E8E4DC", borderRadius:10, fontSize:24, letterSpacing:"0.4em", textAlign:"center", color:"#1A1A18", background:"#FAFAF8", outline:"none", marginBottom:12 }} />
+        {pinError && <p style={{ fontSize:12, color:"#92400E", marginBottom:12 }}>{pinError}</p>}
+        <button type="submit" disabled={pinInput.length < 4 || checking}
+          style={{ width:"100%", padding:"14px", border:"none", borderRadius:10, background:"#1A1A18", color:"#FFFFFF", fontSize:13, letterSpacing:"0.08em", textTransform:"uppercase", cursor: pinInput.length < 4 || checking ? "default" : "pointer", opacity: pinInput.length < 4 || checking ? 0.5 : 1 }}>
+          {checking ? "Verificando..." : "Entrar"}
+        </button>
+      </form>
+    </div>
+  );
 
   if (state === "loading") return (
     <div style={{ minHeight:"100vh", background:"#FAFAF8", display:"flex", alignItems:"center", justifyContent:"center" }}>

@@ -62,7 +62,7 @@ export function shortCoupleName(full?: string | null): string {
 }
 
 export type PortalResult =
-  | { status: "ok"; client: PortalClient; studio: PortalStudio }
+  | { status: "ok"; client: PortalClient; studio: PortalStudio; financeLocked: boolean }
   | { status: "pin_required"; coupleName: string; studioName: string; avatarUrl: string | null }
   | { status: "wrong_pin"; attemptsLeft: number; coupleName: string; studioName: string; avatarUrl: string | null }
   | { status: "locked"; minutes: number; coupleName: string; studioName: string; avatarUrl: string | null }
@@ -89,6 +89,7 @@ export async function fetchPortalData(token: string, pin?: string): Promise<Port
 
   return {
     status: "ok",
+    financeLocked: !!data.finance_locked,
     client: {
       id: client.id,
       name: client.name,

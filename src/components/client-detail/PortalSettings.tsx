@@ -47,7 +47,7 @@ export function PortalSettings({ client }: Props) {
 
   const welcomeMessage = () => {
     const nome = shortCoupleName((client as any).coupleName || client.name) || client.name;
-    return `Oi, ${nome}! Tudo bem? Preparei um espaço exclusivo para você acompanhar o andamento das suas fotos, os pagamentos e receber suas galerias.\n\nAcesse por aqui: ${portalUrl}\nSeu código de acesso: ${pin}\n\nGuarde esse link e esse código com carinho, eles são só seus. Qualquer dúvida, é só me chamar!`;
+    return `Oi, ${nome}! Tudo bem? Preparei um espaço exclusivo para você acompanhar o andamento das suas fotos, os pagamentos e receber suas galerias.\n\nAcesse por aqui: ${portalUrl}\n\nPara ver o financeiro e o contrato, use o código: ${pin}\n\nGuarde esse código com carinho, ele é só de vocês. Para compartilhar as fotos com os convidados, dentro do portal tem um link só para eles. Qualquer dúvida, é só me chamar!`;
   };
   const sendWhatsApp = () => {
     if (!portalUrl || !pin) return;

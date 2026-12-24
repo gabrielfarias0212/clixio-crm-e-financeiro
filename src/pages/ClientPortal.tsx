@@ -67,10 +67,11 @@ function formatCurrency(v?: number | null) {
 
 export default function ClientPortal() {
   const { token } = useParams<{ token: string }>();
-  const [state, setState] = useState<"loading"|"found"|"not_found"|"pin">("loading");
+  const [state, setState] = useState<"loading"|"found"|"not_found">("loading");
   const [client, setClient] = useState<PortalClient | null>(null);
   const [studio, setStudio] = useState<PortalStudio | null>(null);
-  const [gate, setGate] = useState<{ coupleName: string; studioName: string; avatarUrl: string | null } | null>(null);
+  const [financeLocked, setFinanceLocked] = useState(true);
+  const [unlockOpen, setUnlockOpen] = useState(false);
   const [pinInput, setPinInput] = useState("");
   const [pinError, setPinError] = useState<string | null>(null);
   const [checking, setChecking] = useState(false);
@@ -91,26 +92,21 @@ export default function ClientPortal() {
   };
   const clearStored = () => { try { localStorage.removeItem(storeKey); } catch {} };
 
-  const applyResult = (r: PortalResult, pin: string | undefined, fromStorage: boolean) => {
-    if (r.status === "ok") {
-      if (pin) saveStored(pin);
-      setClient(r.client); setStudio(r.studio); setPinError(null); setState("found"); return;
-    }
-    if (r.status === "not_found") { setState("not_found"); return; }
-    setGate({ coupleName: r.coupleName, studioName: r.studioName, avatarUrl: r.avatarUrl });
-    if (r.status === "wrong_pin") {
-      if (fromStorage) clearStored();
-      else setPinError(r.attemptsLeft > 0 ? `Código incorreto. Você ainda tem ${r.attemptsLeft} ${r.attemptsLeft === 1 ? "tentativa" : "tentativas"}.` : "Código incorreto.");
-    } else if (r.status === "locked") {
-      setPinError(`Muitas tentativas. Tente novamente em ${r.minutes} minutos.`);
-    } else { setPinError(null); }
-    setState("pin");
+  const applyOk = (r: Extract<PortalResult, { status: "ok" }>) => {
+    setClient(r.client); setStudio(r.studio); setFinanceLocked(r.financeLocked); setState("found");
   };
 
   useEffect(() => {
     if (!token) { setState("not_found"); return; }
     const stored = readStored();
-    fetchPortalData(token, stored ?? undefined).then(r => applyResult(r, stored ?? undefined, !!stored));
+    (async () => {
+      let r = await fetchPortalData(token, stored ?? undefined);
+      if (stored && (r.status === "wrong_pin" || r.status === "locked")) {
+        clearStored();
+        r = await fetchPortalData(token);
+      }
+      if (r.status === "ok") applyOk(r); else setState("not_found");
+    })();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [token]);
 
@@ -119,32 +115,18 @@ export default function ClientPortal() {
     if (!token || pinInput.length < 4 || checking) return;
     setChecking(true);
     const r = await fetchPortalData(token, pinInput);
-    applyResult(r, pinInput, false);
+    if (r.status === "ok" && !r.financeLocked) {
+      saveStored(pinInput); applyOk(r); setPinError(null); setUnlockOpen(false);
+    } else if (r.status === "wrong_pin") {
+      setPinError(r.attemptsLeft > 0 ? `Código incorreto. Você ainda tem ${r.attemptsLeft} ${r.attemptsLeft === 1 ? "tentativa" : "tentativas"}.` : "Código incorreto.");
+    } else if (r.status === "locked") {
+      setPinError(`Muitas tentativas. Tente novamente em ${r.minutes} minutos.`);
+    } else {
+      setPinError("Não foi possível verificar agora. Tente novamente.");
+    }
     setPinInput("");
     setChecking(false);
   };
-
-  if (state === "pin" && gate) return (
-    <div style={{ minHeight:"100vh", background:"#FAFAF8", display:"flex", alignItems:"center", justifyContent:"center", padding:20 }}>
-      <style>{`@import url('https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,600;1,300&family=DM+Sans:wght@300;400;500;600&display=swap');*{box-sizing:border-box}`}</style>
-      <form onSubmit={submitPin} style={{ width:"100%", maxWidth:400, background:"#FFFFFF", border:"1px solid #E8E4DC", borderRadius:16, padding:"44px 32px", textAlign:"center", fontFamily:"'DM Sans',sans-serif" }}>
-        {gate.avatarUrl
-          ? <img src={gate.avatarUrl} alt={gate.studioName} style={{ height:32, maxWidth:160, objectFit:"contain", margin:"0 auto 28px", display:"block" }} />
-          : <p style={{ fontFamily:"'Cormorant Garamond',serif", fontSize:16, letterSpacing:"0.08em", textTransform:"uppercase", color:"#1A1A18", marginBottom:28 }}>{gate.studioName}</p>}
-        <p style={{ fontSize:11, letterSpacing:"0.14em", textTransform:"uppercase", color:"#C9A96E", marginBottom:10 }}>Área exclusiva</p>
-        <h1 style={{ fontFamily:"'Cormorant Garamond',serif", fontSize:30, fontWeight:300, color:"#1A1A18", lineHeight:1.2, marginBottom:10 }}>{shortCoupleName(gate.coupleName)}</h1>
-        <p style={{ fontSize:13, color:"#5C5A54", lineHeight:1.6, marginBottom:24 }}>Digite o código de acesso que enviamos para você.</p>
-        <input value={pinInput} onChange={e=>setPinInput(e.target.value.replace(/\D/g,"").slice(0,8))}
-          inputMode="numeric" autoComplete="one-time-code" autoFocus placeholder="••••••"
-          style={{ width:"100%", padding:"14px 16px", border:"1px solid #E8E4DC", borderRadius:10, fontSize:24, letterSpacing:"0.4em", textAlign:"center", color:"#1A1A18", background:"#FAFAF8", outline:"none", marginBottom:12 }} />
-        {pinError && <p style={{ fontSize:12, color:"#92400E", marginBottom:12 }}>{pinError}</p>}
-        <button type="submit" disabled={pinInput.length < 4 || checking}
-          style={{ width:"100%", padding:"14px", border:"none", borderRadius:10, background:"#1A1A18", color:"#FFFFFF", fontSize:13, letterSpacing:"0.08em", textTransform:"uppercase", cursor: pinInput.length < 4 || checking ? "default" : "pointer", opacity: pinInput.length < 4 || checking ? 0.5 : 1 }}>
-          {checking ? "Verificando..." : "Entrar"}
-        </button>
-      </form>
-    </div>
-  );
 
   if (state === "loading") return (
     <div style={{ minHeight:"100vh", background:"#FAFAF8", display:"flex", alignItems:"center", justifyContent:"center" }}>
@@ -312,7 +294,24 @@ export default function ClientPortal() {
         )}
 
         {/* Financial */}
-        {hasFinancialData && (
+        {financeLocked ? (
+          <div style={{ background:C.white, border:`1px solid ${C.border}`, borderRadius:16, padding:"28px 24px", marginBottom:24, textAlign:"center", ...f(0.85) }}>
+            <p style={{ fontSize:10, letterSpacing:"0.14em", textTransform:"uppercase" as const, color:C.gold, marginBottom:8 }}>Financeiro</p>
+            <p style={{ fontFamily:"'Cormorant Garamond', serif", fontSize:24, fontWeight:400, color:C.text, lineHeight:1.2, marginBottom:8 }}>Seu financeiro e contrato</p>
+            <p style={{ fontSize:13, color:C.textMid, lineHeight:1.6, maxWidth:340, margin:"0 auto 18px" }}>Parcelas, pagamentos e contrato ficam protegidos. Digite o código de acesso que enviamos para você.</p>
+            {!unlockOpen ? (
+              <button onClick={() => setUnlockOpen(true)} style={{ padding:"12px 24px", border:"none", borderRadius:10, background:C.dark, color:C.white, fontSize:12, letterSpacing:"0.08em", textTransform:"uppercase" as const, cursor:"pointer" }}>Ver financeiro</button>
+            ) : (
+              <form onSubmit={submitPin} style={{ maxWidth:280, margin:"0 auto" }}>
+                <input value={pinInput} onChange={e=>setPinInput(e.target.value.replace(/\D/g,"").slice(0,8))} inputMode="numeric" autoComplete="one-time-code" autoFocus placeholder="••••••"
+                  style={{ width:"100%", padding:"13px 16px", border:`1px solid ${C.border}`, borderRadius:10, fontSize:22, letterSpacing:"0.4em", textAlign:"center", color:C.text, background:C.cream, outline:"none", marginBottom:10 }} />
+                {pinError && <p style={{ fontSize:12, color:C.amber, marginBottom:10 }}>{pinError}</p>}
+                <button type="submit" disabled={pinInput.length < 4 || checking}
+                  style={{ width:"100%", padding:"12px", border:"none", borderRadius:10, background:C.dark, color:C.white, fontSize:12, letterSpacing:"0.08em", textTransform:"uppercase" as const, cursor:"pointer", opacity: pinInput.length < 4 || checking ? 0.5 : 1 }}>{checking ? "Verificando..." : "Entrar"}</button>
+              </form>
+            )}
+          </div>
+        ) : hasFinancialData && (
           <div style={{ background:C.white, border:`1px solid ${C.border}`, borderRadius:16, padding:"28px 28px", marginBottom:24, ...f(0.85) }}>
             <h3 style={{ fontFamily:"'Cormorant Garamond',serif", fontSize:22, fontWeight:400, color:C.text, marginBottom:4 }}>Situação financeira</h3>
             <p style={{ fontSize:13, color: allPaid ? C.green : C.textLight, marginBottom:24, fontWeight: allPaid ? 500 : 400 }}>

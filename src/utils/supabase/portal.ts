@@ -40,6 +40,7 @@ export interface PortalClient {
   hasPreWedding?: boolean;
   deliveryLink?: string | null;
   portalCoverUrl?: string | null;
+  guestToken?: string | null;
   preWeddingDeliveryLink?: string | null;
   // planned installments
   payments?: PortalPayment[];
@@ -111,6 +112,7 @@ export async function fetchPortalData(token: string, pin?: string): Promise<Port
       hasPreWedding: client.has_pre_wedding ?? false,
       deliveryLink: client.delivery_link ?? null,
       portalCoverUrl: client.portal_cover_url ?? null,
+      guestToken: client.guest_token ?? null,
       preWeddingDeliveryLink: client.pre_wedding_delivery_link ?? null,
       transactions: (transactions ?? []).map(t => ({
         amount: Number(t.amount),
@@ -132,5 +134,30 @@ export async function fetchPortalData(token: string, pin?: string): Promise<Port
       website: profile?.website ?? null,
       phone: profile?.phone ?? null,
     },
+  };
+}
+
+export interface GuestData {
+  coupleName: string;
+  weddingDate: string | null;
+  deliveryLink: string | null;
+  coverUrl: string | null;
+  studioName: string;
+  avatarUrl: string | null;
+  phone: string | null;
+}
+
+export async function fetchGuestData(guestToken: string): Promise<GuestData | null> {
+  const { data, error } = await supabase.functions.invoke("client-portal", { body: { guest_token: guestToken } });
+  if (error || !data?.guest) return null;
+  const g = data.guest;
+  return {
+    coupleName: g.couple_name ?? "",
+    weddingDate: g.wedding_date ?? null,
+    deliveryLink: g.delivery_link ?? null,
+    coverUrl: g.cover_url ?? null,
+    studioName: g.studio_name ?? "Fotografia",
+    avatarUrl: g.avatar_url ?? null,
+    phone: g.phone ?? null,
   };
 }

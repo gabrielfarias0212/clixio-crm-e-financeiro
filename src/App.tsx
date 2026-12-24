@@ -34,6 +34,7 @@ import ProofingDashboard from "./pages/ProofingDashboard";
 import GalleryDetail from "./pages/GalleryDetail";
 import PublicFormPage from "./pages/PublicForm";
 import ClientPortal from "./pages/ClientPortal";
+import GuestPortal from "./pages/GuestPortal";
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -55,6 +56,7 @@ const App = () => (
             {/* Public route — no auth required */}
             <Route path="/f/:token" element={<PublicFormPage />} />
         <Route path="/portal/:token" element={<ClientPortal />} />
+        <Route path="/convidados/:token" element={<GuestPortal />} />
         <Route path="/galeria/:galleryId" element={<ProofingGalleryPage />} />
             <Route
               path="/*"

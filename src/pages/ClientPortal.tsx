@@ -74,6 +74,7 @@ export default function ClientPortal() {
   const [pinInput, setPinInput] = useState("");
   const [pinError, setPinError] = useState<string | null>(null);
   const [checking, setChecking] = useState(false);
+  const [copiedGuest, setCopiedGuest] = useState(false);
 
   const storeKey = `portal_pin_${token}`;
   const readStored = (): string | null => {
@@ -421,6 +422,32 @@ export default function ClientPortal() {
             </div>
           </div>
         )}
+
+        {/* Share with guests */}
+        {client.deliveryLink && client.guestToken && (() => {
+          const guestUrl = `${window.location.origin}/convidados/${client.guestToken}`;
+          const copyGuest = async () => {
+            try { await navigator.clipboard.writeText(guestUrl); setCopiedGuest(true); setTimeout(() => setCopiedGuest(false), 2500); } catch { window.prompt("Copie o link:", guestUrl); }
+          };
+          const wa = `https://wa.me/?text=${encodeURIComponent(`Oi! As fotos do nosso casamento já estão prontas. Vocês podem ver todas por aqui: ${guestUrl}`)}`;
+          return (
+            <div style={{ background:C.white, border:`1px solid ${C.border}`, borderRadius:16, padding:"28px 24px", marginBottom:24, textAlign:"center", ...f(0.93) }}>
+              <p style={{ fontSize:10, letterSpacing:"0.14em", textTransform:"uppercase" as const, color:C.gold, marginBottom:8 }}>Para os convidados</p>
+              <p style={{ fontFamily:"'Cormorant Garamond', serif", fontSize:24, fontWeight:400, color:C.text, lineHeight:1.2, marginBottom:8 }}>Envie suas fotos para seus convidados</p>
+              <p style={{ fontSize:13, color:C.textMid, lineHeight:1.6, maxWidth:360, margin:"0 auto 20px" }}>Este link leva só às fotos do casamento. Seus pagamentos e o contrato continuam só seus.</p>
+              <div style={{ display:"flex", gap:10, justifyContent:"center", flexWrap:"wrap" }}>
+                <button onClick={copyGuest}
+                  style={{ padding:"12px 22px", border:"none", borderRadius:10, background:C.dark, color:C.white, fontSize:12, letterSpacing:"0.08em", textTransform:"uppercase" as const, cursor:"pointer" }}>
+                  {copiedGuest ? "Link copiado!" : "Copiar link"}
+                </button>
+                <a href={wa} target="_blank" rel="noopener noreferrer"
+                  style={{ padding:"12px 22px", border:`1px solid ${C.border}`, borderRadius:10, background:C.white, color:C.text, fontSize:12, letterSpacing:"0.08em", textTransform:"uppercase" as const, textDecoration:"none" }}>
+                  Enviar no WhatsApp
+                </a>
+              </div>
+            </div>
+          );
+        })()}
 
         {/* Contract link */}
         {client.contractLink && (

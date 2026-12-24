@@ -442,7 +442,7 @@ export default function ClientPortal() {
           const digits = (studio.phone ?? "").replace(/\D/g, "");
           if (digits.length < 10) return null;
           const num = digits.startsWith("55") ? digits : `55${digits}`;
-          const msg = encodeURIComponent(`Olá! Sou ${displayName} e estou acompanhando meu portal. Gostaria de conversar com você.`);
+          const msg = encodeURIComponent(`Olá! Aqui é ${displayName}, estou acompanhando nosso portal. Gostaria de conversar com você.`);
           return (
             <a href={`https://wa.me/${num}?text=${msg}`} target="_blank" rel="noopener noreferrer"
               style={{ display:"flex", alignItems:"center", justifyContent:"space-between", background:C.white, border:`1px solid ${C.border}`, borderRadius:12, padding:"16px 20px", marginBottom:24, textDecoration:"none", ...f(0.95) }}

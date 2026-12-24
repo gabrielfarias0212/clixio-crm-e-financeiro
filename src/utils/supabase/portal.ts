@@ -52,6 +52,14 @@ export interface PortalStudio {
   phone?: string | null;
 }
 
+/** "Ailton Silva Lima e Sinara Ledur de Castro" -> "Ailton e Sinara" (só para exibição). */
+export function shortCoupleName(full?: string | null): string {
+  const txt = (full ?? "").trim();
+  if (!txt) return "";
+  const parts = txt.split(/\s+(?:e|&|\+)\s+/i).map(x => x.trim().split(/\s+/)[0]).filter(Boolean);
+  return parts.join(" e ");
+}
+
 export type PortalResult =
   | { status: "ok"; client: PortalClient; studio: PortalStudio }
   | { status: "pin_required"; coupleName: string; studioName: string; avatarUrl: string | null }

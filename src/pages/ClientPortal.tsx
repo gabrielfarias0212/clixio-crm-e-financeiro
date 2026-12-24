@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
-import { fetchPortalData, PortalClient, PortalStudio, PortalResult } from "@/utils/supabase/portal";
+import { fetchPortalData, PortalClient, PortalStudio, PortalResult, shortCoupleName } from "@/utils/supabase/portal";
 
 function parseDate(d?: string | null): Date | null {
   if (!d) return null;
@@ -131,7 +131,7 @@ export default function ClientPortal() {
           ? <img src={gate.avatarUrl} alt={gate.studioName} style={{ height:32, maxWidth:160, objectFit:"contain", margin:"0 auto 28px", display:"block" }} />
           : <p style={{ fontFamily:"'Cormorant Garamond',serif", fontSize:16, letterSpacing:"0.08em", textTransform:"uppercase", color:"#1A1A18", marginBottom:28 }}>{gate.studioName}</p>}
         <p style={{ fontSize:11, letterSpacing:"0.14em", textTransform:"uppercase", color:"#C9A96E", marginBottom:10 }}>Área exclusiva</p>
-        <h1 style={{ fontFamily:"'Cormorant Garamond',serif", fontSize:30, fontWeight:300, color:"#1A1A18", lineHeight:1.2, marginBottom:10 }}>{gate.coupleName}</h1>
+        <h1 style={{ fontFamily:"'Cormorant Garamond',serif", fontSize:30, fontWeight:300, color:"#1A1A18", lineHeight:1.2, marginBottom:10 }}>{shortCoupleName(gate.coupleName)}</h1>
         <p style={{ fontSize:13, color:"#5C5A54", lineHeight:1.6, marginBottom:24 }}>Digite o código de acesso que enviamos para você.</p>
         <input value={pinInput} onChange={e=>setPinInput(e.target.value.replace(/\D/g,"").slice(0,8))}
           inputMode="numeric" autoComplete="one-time-code" autoFocus placeholder="••••••"
@@ -168,7 +168,7 @@ export default function ClientPortal() {
   const days = daysUntil(client.weddingDate);
   const firstName = (client.coupleName || client.name).split(/[\s&]/)[0];
   const phrase = heroPhrase(days, firstName);
-  const displayName = client.coupleName || client.name;
+  const displayName = shortCoupleName(client.coupleName || client.name) || client.name;
   const stageLabel = STAGE_LABELS[client.workflowStage ?? ""] ?? "Em andamento";
   const stageDesc  = STAGE_DESC[client.workflowStage ?? ""] ?? "Estamos trabalhando nas suas fotos com carinho.";
   const steps = STEPS.filter(s => !("optional" in s && s.optional) || !client.semEntregaFisica);

@@ -4,6 +4,7 @@ import { useClients } from "@/contexts/ClientsContext";
 import { useToast } from "@/hooks/use-toast";
 import { Copy, ExternalLink, Globe, Lock, ImagePlus, X, KeyRound, RefreshCw, Send } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
+import { shortCoupleName } from "@/utils/supabase/portal";
 
 interface Props { client: Client; }
 
@@ -45,7 +46,7 @@ export function PortalSettings({ client }: Props) {
   const copyPin = () => { if (!pin) return; navigator.clipboard.writeText(pin); toast({ title: "Código copiado!" }); };
 
   const welcomeMessage = () => {
-    const nome = ((client as any).coupleName || client.name || "").split(/[\s&]/)[0];
+    const nome = shortCoupleName((client as any).coupleName || client.name) || client.name;
     return `Oi, ${nome}! Tudo bem? Preparei um espaço exclusivo para você acompanhar o andamento das suas fotos, os pagamentos e receber suas galerias.\n\nAcesse por aqui: ${portalUrl}\nSeu código de acesso: ${pin}\n\nGuarde esse link e esse código com carinho, eles são só seus. Qualquer dúvida, é só me chamar!`;
   };
   const sendWhatsApp = () => {

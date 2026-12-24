@@ -333,8 +333,9 @@ export default function ClientPortal() {
                   style={{ display:"flex", alignItems:"center", justifyContent:"space-between", background:C.cream, border:`1px solid ${C.border}`, borderRadius:12, padding:"16px 20px", textDecoration:"none" }}
                   onMouseEnter={e=>(e.currentTarget.style.background=C.goldLight)} onMouseLeave={e=>(e.currentTarget.style.background=C.cream)}>
                   <div>
-                    <p style={{ fontSize:14, fontWeight:600, color:C.text, marginBottom:2 }}>📷 Pré-Wedding</p>
-                    <p style={{ fontSize:11, color:C.textLight }}>Acesse sua galeria de fotos</p>
+                    <p style={{ fontSize:10, letterSpacing:"0.14em", textTransform:"uppercase" as const, color:C.gold, marginBottom:4 }}>Ensaio</p>
+                    <p style={{ fontFamily:"'Cormorant Garamond', serif", fontSize:22, fontWeight:400, color:C.text, lineHeight:1.15, marginBottom:3 }}>Pré-Wedding</p>
+                    <p style={{ fontSize:12, color:C.textLight }}>Acessar galeria de fotos</p>
                   </div>
                   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke={C.gold} strokeWidth="2"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
                 </a>
@@ -344,8 +345,9 @@ export default function ClientPortal() {
                   style={{ display:"flex", alignItems:"center", justifyContent:"space-between", background:C.cream, border:`1px solid ${C.border}`, borderRadius:12, padding:"16px 20px", textDecoration:"none" }}
                   onMouseEnter={e=>(e.currentTarget.style.background=C.goldLight)} onMouseLeave={e=>(e.currentTarget.style.background=C.cream)}>
                   <div>
-                    <p style={{ fontSize:14, fontWeight:600, color:C.text, marginBottom:2 }}>💍 Casamento</p>
-                    <p style={{ fontSize:11, color:C.textLight }}>Acesse sua galeria de fotos</p>
+                    <p style={{ fontSize:10, letterSpacing:"0.14em", textTransform:"uppercase" as const, color:C.gold, marginBottom:4 }}>O grande dia</p>
+                    <p style={{ fontFamily:"'Cormorant Garamond', serif", fontSize:22, fontWeight:400, color:C.text, lineHeight:1.15, marginBottom:3 }}>Casamento</p>
+                    <p style={{ fontSize:12, color:C.textLight }}>Acessar galeria de fotos</p>
                   </div>
                   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke={C.gold} strokeWidth="2"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
                 </a>

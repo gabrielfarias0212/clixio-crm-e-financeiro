@@ -49,6 +49,7 @@ export interface PortalStudio {
   name: string;
   avatarUrl?: string | null;
   website?: string | null;
+  phone?: string | null;
 }
 
 export async function fetchPortalData(token: string): Promise<{ client: PortalClient; studio: PortalStudio } | null> {
@@ -102,6 +103,7 @@ export async function fetchPortalData(token: string): Promise<{ client: PortalCl
       name: profile?.company_name || profile?.name || "Fotografia",
       avatarUrl: profile?.avatar_url ?? null,
       website: profile?.website ?? null,
+      phone: profile?.phone ?? null,
     },
   };
 }

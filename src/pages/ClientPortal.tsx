@@ -48,16 +48,16 @@ const STAGE_LABELS: Record<string, string> = {
   entrega_fisica: "Entrega física realizada", projeto_finalizado: "Trabalho concluído",
 };
 const STAGE_DESC: Record<string, string> = {
-  evento_ensaio: "Estamos aguardando o seu grande dia para começar a trabalhar.",
-  copia: "Suas fotos estão sendo organizadas e protegidas com segurança.",
-  backup: "Realizando o backup completo de todas as imagens do seu dia.",
-  curadoria: "Estamos selecionando cuidadosamente os melhores momentos do seu casamento.",
-  previas_enviadas: "Você já recebeu uma seleção das suas fotos. Agora finalizamos a edição completa com todo o carinho.",
-  edicao: "Estamos realizando a edição final de cada foto com atenção e dedicação.",
-  link_pronto: "Sua galeria está pronta e será enviada em breve.",
-  link_enviado: "Sua galeria online já foi enviada. Aproveite cada memória!",
-  entrega_fisica: "O pen drive ou álbum foi entregue. Suas memórias estão com você.",
-  projeto_finalizado: "Seu trabalho foi concluído com sucesso. Obrigado pela confiança!",
+  evento_ensaio: "Já estamos ansiosos pelo seu grande dia. Quando ele chegar, cada detalhe vai ser vivido com a gente por perto.",
+  copia: "Suas fotos já estão em casa, sendo guardadas com todo o cuidado para que nenhum instante se perca.",
+  backup: "Cada imagem do seu dia está sendo protegida em mais de um lugar. Suas memórias estão seguras com a gente.",
+  curadoria: "Estamos revivendo o seu dia, foto por foto, escolhendo os momentos que mais contam a sua história.",
+  previas_enviadas: "Você já recebeu um gostinho do seu dia. Agora seguimos com a edição completa, com muito carinho.",
+  edicao: "Estamos cuidando de cada foto com atenção e carinho, para que ela fique do jeito que você sentiu aquele momento.",
+  link_pronto: "Sua galeria está quase pronta para chegar até você. Falta só o último olhar.",
+  link_enviado: "Sua galeria já está com você. Aproveite cada memória, ela foi feita com carinho para vocês.",
+  entrega_fisica: "Suas memórias agora estão em suas mãos. Que bom ter feito parte da sua história.",
+  projeto_finalizado: "Trabalho concluído. Obrigado por confiar a gente para guardar o momento em que tudo parou.",
 };
 
 function formatCurrency(v?: number | null) {
@@ -370,6 +370,26 @@ export default function ClientPortal() {
             </div>
           </a>
         )}
+
+        {/* WhatsApp */}
+        {(() => {
+          const digits = (studio.phone ?? "").replace(/\D/g, "");
+          if (digits.length < 10) return null;
+          const num = digits.startsWith("55") ? digits : `55${digits}`;
+          const msg = encodeURIComponent(`Olá! Sou ${displayName} e estou acompanhando meu portal. Gostaria de conversar com você.`);
+          return (
+            <a href={`https://wa.me/${num}?text=${msg}`} target="_blank" rel="noopener noreferrer"
+              style={{ display:"flex", alignItems:"center", justifyContent:"space-between", background:C.white, border:`1px solid ${C.border}`, borderRadius:12, padding:"16px 20px", marginBottom:24, textDecoration:"none", ...f(0.95) }}
+              onMouseEnter={e=>(e.currentTarget.style.background=C.goldLight)} onMouseLeave={e=>(e.currentTarget.style.background=C.white)}>
+              <div>
+                <p style={{ fontSize:10, letterSpacing:"0.14em", textTransform:"uppercase" as const, color:C.gold, marginBottom:4 }}>Fale com a gente</p>
+                <p style={{ fontFamily:"'Cormorant Garamond', serif", fontSize:22, fontWeight:400, color:C.text, lineHeight:1.15, marginBottom:3 }}>Ficou com alguma dúvida?</p>
+                <p style={{ fontSize:12, color:C.textLight }}>Chame no WhatsApp, será um prazer ajudar</p>
+              </div>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke={C.gold} strokeWidth="2"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+            </a>
+          );
+        })()}
 
         {/* Custom message */}
         {client.portalMessage && (

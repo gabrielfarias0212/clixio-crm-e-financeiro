@@ -155,8 +155,10 @@ export default function ClientPortal() {
   const stageLabel = STAGE_LABELS[client.workflowStage ?? ""] ?? "Em andamento";
   const stageDesc  = STAGE_DESC[client.workflowStage ?? ""] ?? "Estamos trabalhando nas suas fotos com carinho.";
   const steps = STEPS.filter(s => !("optional" in s && s.optional) || !client.semEntregaFisica);
-  const completedCount = steps.filter(s => !!(client as any)[s.field]).length;
-  const currentIdx = steps.findIndex(s => !(client as any)[s.field]);
+  // uma etapa conta como concluída se ela ou qualquer etapa posterior foi marcada
+  const doneArr = steps.map((_, i) => steps.slice(i).some(x => !!(client as any)[x.field]));
+  const completedCount = doneArr.filter(Boolean).length;
+  const currentIdx = doneArr.findIndex(d => !d);
   const pct = Math.round((completedCount / steps.length) * 100);
 
   // Financial calculations
@@ -258,7 +260,7 @@ export default function ClientPortal() {
 
           <div style={{ display:"flex", gap:0, marginTop:20, overflowX:"auto" }}>
             {steps.map((step, i) => {
-              const done = !!(client as any)[step.field];
+              const done = doneArr[i];
               const active = i === currentIdx;
               return (
                 <div key={step.field} style={{ flex:1, minWidth:60, display:"flex", flexDirection:"column", alignItems:"center", position:"relative" }}>
